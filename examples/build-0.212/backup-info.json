@@ -1,0 +1,19 @@
+{
+  "source_bytes": 738046,
+  "payload_bytes": 186321,
+  "k": 67,
+  "n": 88,
+  "parity": 21,
+  "block_size": 2800,
+  "packet_bytes": 2847,
+  "compressed": true,
+  "sha256": "81300b79e8a8d65ac530a97578417d06137e3bbc90622a10a65e5036183d2500",
+  "pages": 6,
+  "per_page": 15,
+  "module_mm": 0.212,
+  "effective_mm": 0.2117,
+  "paper": "16k",
+  "dpi": 600,
+  "columns": 3,
+  "rows": 5
+}
