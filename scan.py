@@ -10,15 +10,45 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Iterator
 
 from PIL import Image, ImageOps
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
+PDF_SUFFIXES = {".pdf"}
+
+
+def _pdf_pages(path: Path) -> Iterator[Image.Image]:
+    """逐页渲染 PDF。
+
+    备份常以 PDF 形态存放（本仓库的 examples/ 就是这样），
+    直接支持 PDF 可以省掉"先导出 PNG"这一步。
+    """
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        raise RuntimeError(
+            f"{path.name} 是 PDF，读取需要 pypdfium2：pip install pypdfium2"
+        ) from None
+    document = pdfium.PdfDocument(str(path))
+    try:
+        for index in range(len(document)):
+            yield document[index].render(scale=4).to_pil().convert("L")
+    finally:
+        document.close()
 
 
 def _load(path: Path) -> Image.Image:
     with Image.open(path) as raw:
         return ImageOps.exif_transpose(raw).convert("L")
+
+
+def _iter_images(path: Path) -> Iterator[Image.Image]:
+    """按文件类型逐页产出灰度图。"""
+    if path.suffix.lower() in PDF_SUFFIXES:
+        yield from _pdf_pages(path)
+    else:
+        yield _load(path)
 
 
 def _read_codes(image: Image.Image) -> list[bytes]:
@@ -45,7 +75,7 @@ def _tiles(image: Image.Image, overlap: float = 0.38) -> list[Image.Image]:
 
 
 def collect(paths: list[Path], tiled: bool = True) -> tuple[list[bytes], list[str]]:
-    """从一组图像读出所有码块。返回 (packets, 报告行)。
+    """从一组图像 / PDF 读出所有码块。返回 (packets, 报告行)。
 
     跨文件全局去重：同一码块常会在相邻两面的照片里各出现一次（取景重叠），
     若按文件累加会把重复计数混进"读回数量"，让人误以为超过 n。
@@ -58,25 +88,26 @@ def collect(paths: list[Path], tiled: bool = True) -> tuple[list[bytes], list[st
     seen: dict[bytes, int] = {}
     report: list[str] = []
     junk: set[bytes] = set()
-    page_hits = 0
     for path in paths:
         try:
-            image = _load(path)
-        except OSError as error:
+            pages = list(_iter_images(path))
+        except (OSError, RuntimeError) as error:
             report.append(f"{path.name}: 无法打开（{error}）")
             continue
-        views = _tiles(image) if tiled else [image]
         codes: set[bytes] = set()
-        for view in views:
-            for payload in _read_codes(view):
-                if pbv1.parse_packet(payload) is None:
-                    junk.add(payload)
-                    continue
-                codes.add(payload)
+        for page in pages:
+            views = _tiles(page) if tiled else [page]
+            for view in views:
+                for payload in _read_codes(view):
+                    if pbv1.parse_packet(payload) is None:
+                        junk.add(payload)
+                        continue
+                    codes.add(payload)
         for payload in codes:
             seen[payload] = seen.get(payload, 0) + 1
-        page_hits += len(codes)
-        report.append(f"{path.name}: 读出 {len(codes)} 个有效码块")
+        unit = f"{len(pages)} 页" if len(pages) > 1 else ""
+        prefix = f"{path.name} {unit}".strip()
+        report.append(f"{prefix}: 读出 {len(codes)} 个有效码块")
     # 只有当某个码块在**多于一张图**中出现时才算跨图重复；
     # 同一张图内的分区裁切造成重复读出是正常现象，不应计入。
     duplicates = sum(1 for count in seen.values() if count > 1)
@@ -87,8 +118,14 @@ def collect(paths: list[Path], tiled: bool = True) -> tuple[list[bytes], list[st
     return list(seen), report
 
 
-def gather(directory: Path, tiled: bool = True) -> list[Path]:
-    files = sorted(p for p in directory.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES)
+def gather(directory: Path) -> list[Path]:
+    """收集目录下可直接读取的文件（图像与 PDF）。"""
+    files = sorted(
+        p
+        for p in directory.iterdir()
+        if p.suffix.lower() in IMAGE_SUFFIXES or p.suffix.lower() in PDF_SUFFIXES
+    )
     if not files:
-        raise FileNotFoundError(f"{directory} 下没有图像文件")
+        raise FileNotFoundError(f"{directory} 下没有图像或 PDF 文件")
     return files
+

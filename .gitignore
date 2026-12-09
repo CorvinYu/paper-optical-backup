@@ -10,6 +10,3 @@ recovered*
 *.log
 .venv/
 venv/
-
-# 示例目录里逐页 PNG 可由 datapages.pdf / 命令重新生成，不入库
-examples/build-*/datapage-*.png
