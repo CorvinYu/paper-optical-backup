@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PBV1 现场验证 — 从码图恢复原始文件</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #2a2f3a;
+    --fg: #e6e9ef; --dim: #9aa4b2; --ok: #3ddc84; --bad: #ff5c5c; --warn: #ffb020; --accent: #5b9dff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--dim); margin: 0 0 28px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 20px; margin-bottom: 18px;
+  }
+  h2 { font-size: 15px; margin: 0 0 14px; color: var(--dim); font-weight: 600;
+       text-transform: uppercase; letter-spacing: 0.06em; }
+  button {
+    background: var(--accent); color: #06101f; border: 0; border-radius: 8px;
+    padding: 11px 20px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); font-weight: 500; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .steps li {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 11px 0; border-bottom: 1px solid var(--line);
+  }
+  .steps li:last-child { border-bottom: 0; }
+  .ico { width: 22px; flex: none; text-align: center; font-weight: 700; }
+  .pending { color: var(--dim); }
+  .running { color: var(--warn); }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .detail { color: var(--dim); font-size: 13.5px; margin-top: 3px; }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12.5px;
+  }
+  code { background: #0b0d11; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); }
+  pre {
+    background: #0b0d11; border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px; overflow: auto; max-height: 260px; margin: 0;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .verdict {
+    border-radius: 10px; padding: 16px 18px; margin-bottom: 18px;
+    border: 1px solid var(--line); background: #0b0d11; display: none;
+  }
+  .verdict.show { display: block; }
+  .verdict.pass { border-color: var(--ok); background: rgba(61,220,132,.08); }
+  .verdict.fail { border-color: var(--bad); background: rgba(255,92,92,.08); }
+  .verdict h3 { margin: 0 0 6px; font-size: 17px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stat { background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px; }
+  .stat .k { color: var(--dim); font-size: 12px; }
+  .stat .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hash { font-family: ui-monospace, monospace; font-size: 12.5px; word-break: break-all; }
+  .hbar { height: 6px; background: #0b0d11; border: 1px solid var(--line);
+          border-radius: 999px; overflow: hidden; margin: 12px 0 4px; }
+  .hbar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .thumb { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  .note { color: var(--dim); font-size: 13.5px; margin-top: 12px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PBV1 现场验证</h1>
+  <p class="sub">
+    在你的浏览器里真实解码仓库中的示例码页 —— 不依赖服务器、不上传任何东西。
+    解码、CRC 校验、纠删凑块、SHA-256 比对全部在本页完成。
+  </p>
+
+  <div class="panel">
+    <h2>测试对象</h2>
+    <div class="row">
+      <button id="run">开始验证</button>
+      <button id="refetch" class="ghost">重新下载图片</button>
+      <span class="detail" id="srcNote"></span>
+    </div>
+    <p class="note">
+      页图来自 <code>examples/build-0.212/datapage-01..06.png</code>，
+      即《Pride and Prejudice》全文编码后的 6 页。
+    </p>
+  </div>
+
+  <div class="verdict" id="verdict">
+    <h3 id="vTitle"></h3>
+    <div id="vBody"></div>
+  </div>
+
+  <div class="panel">
+    <h2>执行步骤</h2>
+    <ul class="steps" id="steps">
+      <li data-step="load"><span class="ico pending">○</span><div><div>读取 6 张页图</div><div class="detail">从仓库加载示例 PNG</div></div></li>
+      <li data-step="scan"><span class="ico pending">○</span><div><div>逐页识别二维码</div><div class="detail">jsQR 读取每个 QR 的原始字节</div></div></li>
+      <li data-step="parse"><span class="ico pending">○</span><div><div>校验码块头部</div><div class="detail">magic / k / n / length / SHA-256 / CRC-32</div></div></li>
+      <li data-step="recover"><span class="ico pending">○</span><div><div>GF(256) 纠删恢复</div><div class="detail">从任意 k 个码块重建全部数据块</div></div></li>
+      <li data-step="hash"><span class="ico pending">○</span><div><div>SHA-256 比对</div><div class="detail">与码页页眉印着的摘要对照</div></div></li>
+      <li data-step="decompress"><span class="ico pending">○</span><div><div>解压</div><div class="detail">bz2 还原出原始文件</div></div></li>
+    </ul>
+    <div class="hbar"><i id="bar"></i></div>
+    <div class="detail" id="progress"></div>
+  </div>
+
+  <div class="panel" id="statsPanel" style="display:none">
+    <h2>结果</h2>
+    <div class="grid" id="stats"></div>
+    <p class="note" id="hashNote"></p>
+  </div>
+
+  <div class="panel" id="logPanel" style="display:none">
+    <h2>日志</h2>
+    <pre id="log"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>这证明了什么</h2>
+    <p class="note" style="margin-top:0">
+      它证明了 <strong>码图 → 原始字节</strong> 这条链在标准工具下可走通：
+      一个独立的 JavaScript 实现（jsQR）能读出码，PBV1 的头部与纠删逻辑能还原出
+      与源文件 SHA-256 一致的结果。<br><br>
+      它<strong>没有</strong>证明纸面打印与手机实拍同样可靠 —— 那取决于打印机、纸张与拍摄条件，
+      本页测试的是数字图像。实体打印记录见
+      <a href="../docs/MEASUREMENTS.md">docs/MEASUREMENTS.md</a>。
+    </p>
+  </div>
+</div>
+
+<script src="jsQR.js"></script>
+<script src="verify-app.js"></script>
+</body>
+</html>

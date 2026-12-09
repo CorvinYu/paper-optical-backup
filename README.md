@@ -4,10 +4,24 @@
 
 一本 738KB 的长篇小说，全文备份只需 **6 页** A4/16 开纸。
 
+![一个码块的近景](docs/images/qr-module-closeup.png)
+
+*每个码块就是一个标准 QR V40-L：177×177 模块，承载 2,847 字节。*
+*纯黑白、只用标准 QR —— 任何扫码库都能读，不需要专用软件。*
+
+![六页总览](docs/images/six-pages-overview.png)
+
+*《Pride and Prejudice》全文（738,046 字节）→ 6 页，每页 15 个码块，共 88 块。*
+*页眉印着码块区间与载荷 SHA-256，恢复后可直接比对。*
+
 ```bash
 python pbv1_cli.py encode book.txt --module 0.212 -o build/   # 生成可打印 PDF
 python pbv1_cli.py decode photos/  --expect book.txt          # 从照片恢复并校验
 ```
+
+> **想亲眼看它工作？** 浏览器里打开 [`tools/verify.html`](tools/verify.html)，
+> 它会在你的机器上用 jsQR **真实解码**仓库里的示例图，现场跑完 CRC 校验、
+> 纠删凑块与 SHA-256 比对，全程不依赖任何服务器。
 
 ## 它解决什么问题
 
