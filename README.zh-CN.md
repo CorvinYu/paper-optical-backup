@@ -1,5 +1,13 @@
 # paper-optical-backup
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://www.python.org/downloads/)
+[![tests](https://github.com/CorvinYu/paper-optical-backup/actions/workflows/tests.yml/badge.svg)](https://github.com/CorvinYu/paper-optical-backup/actions/workflows/tests.yml)
+[![format: PBV1](https://img.shields.io/badge/format-PBV1-informational.svg)](docs/SPEC.zh-CN.md)
+[![QR V40-L](https://img.shields.io/badge/QR-V40--L-black.svg)](docs/SYMBOLOGIES.md)
+[![offline](https://img.shields.io/badge/no%20network%20needed-yes-success.svg)](README.md)
+[![status: stable](https://img.shields.io/badge/status-stable-brightgreen.svg)](CHANGELOG.md)
+
 [English](README.md) | 简体中文
 
 把任意文件编码成**纯黑白二维码**，印在书末几页，日后用手机拍照即可**逐字节**恢复原文件。

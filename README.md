@@ -1,5 +1,13 @@
 # paper-optical-backup
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab.svg)](https://www.python.org/downloads/)
+[![tests](https://github.com/CorvinYu/paper-optical-backup/actions/workflows/tests.yml/badge.svg)](https://github.com/CorvinYu/paper-optical-backup/actions/workflows/tests.yml)
+[![format: PBV1](https://img.shields.io/badge/format-PBV1-informational.svg)](docs/SPEC.md)
+[![QR V40-L](https://img.shields.io/badge/QR-V40--L-black.svg)](docs/SYMBOLOGIES.md)
+[![offline](https://img.shields.io/badge/no%20network%20needed-yes-success.svg)](#limitations-stated-honestly)
+[![status: stable](https://img.shields.io/badge/status-stable-brightgreen.svg)](CHANGELOG.md)
+
 **Paper backup of any file, using plain QR codes.** Encode a file into black-and-white QR code
 pages, print them on the last few pages of a book, and recover the original — byte for byte —
 later with a phone camera.
