@@ -19,9 +19,11 @@ python pbv1_cli.py encode book.txt --module 0.212 -o build/   # 生成可打印 
 python pbv1_cli.py decode photos/  --expect book.txt          # 从照片恢复并校验
 ```
 
-> **想亲眼看它工作？** 浏览器里打开 [`tools/verify.html`](tools/verify.html)，
-> 它会在你的机器上用 jsQR **真实解码**仓库里的示例图，现场跑完 CRC 校验、
-> 纠删凑块与 SHA-256 比对，全程不依赖任何服务器。
+> **想亲眼看它工作？**
+> - **在线扫真纸**：手机打开 <https://paper.corvinyu.com/>，对着打印出来的码页直接扫，
+>   凑够门槛后下载恢复的文件（服务端 zxing 解码，见 [lan/](lan/)）。
+> - **浏览器里跑一遍**：打开 [`tools/verify.html`](tools/verify.html)，用 jsQR 解码仓库里的
+>   示例页图，现场跑完 CRC、纠删与 SHA-256 校验。
 
 ## 它解决什么问题
 
@@ -99,8 +101,10 @@ python pbv1_cli.py selftest --size 200000 --binary
 | `layout.py` | 版面与可打印 PDF 渲染 |
 | `scan.py` | 从照片读回码块 |
 | `pbv1_cli.py` | 命令行入口 |
+| `lan/` | **手机扫码服务**：浏览器抓帧 → 服务端 zxing 解码 → 下载恢复文件 |
 | `docs/SPEC.md` | **格式规范**（可据此独立实现） |
 | `docs/MEASUREMENTS.md` | 实测数据与复现方式 |
+| `docs/SYMBOLOGIES.md` | **码制对比**：QR / Data Matrix / Aztec 实测 |
 | `tests/` | 自动化验证 |
 | `examples/` | 示例样本与产物 |
 

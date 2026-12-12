@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>纸本实时扫描</title>
+<link rel="stylesheet" href="/scanner.css">
+<main>
+  <header><h1>纸本实时扫描</h1><span id="status" role="status">相机未启动</span></header>
+  <div class="view" id="main-view"><video id="video" playsinline muted aria-label="后置主相机预览"></video><div class="guide" aria-hidden="true"></div><span id="scan-feedback" class="scan-feedback" role="status" hidden></span></div>
+  <div class="controls">
+    <button id="start" type="button">开始扫描</button><button id="stop" type="button" disabled>暂停</button>
+    <label>后置镜头 <select id="camera"><option value="rear">后置自动</option></select></label>
+  </div>
+  <div class="zoom" id="zoom" hidden><div class="zoom-presets" id="zoom-presets"></div><label><span id="zoom-value">变焦</span><input id="zoom-range" type="range" aria-label="后置相机变焦"></label></div>
+  <p class="hint" id="zoom-note">开启相机后显示浏览器支持的后置镜头和变焦倍率。</p>
+  <details>
+    <summary>第二路后置镜头</summary>
+    <div class="view secondary" id="second-view" hidden><video id="video2" playsinline muted aria-label="第二相机预览"></video></div>
+    <div class="controls"><button id="start2" type="button">开启第二路</button><button id="stop2" type="button" disabled>关闭第二路</button>
+    <label>第二路 <select id="camera2"><option value="rear">后置自动</option></select></label></div>
+    <p id="second-status" class="hint" role="status">由手机和浏览器决定能否同时开启。</p>
+  </details>
+  <p class="hint">先让整页填满预览。显示「可恢复」就能下载，也可继续测试剩余灰格。</p>
+  <section><div class="section-heading"><h2>扫描结果</h2><button type="button" id="clear">清空</button></div>
+    <div class="controls modes">
+      <label>码型 <select id="format"><option value="">自动</option><option value="QRCode">QR</option><option value="DataMatrix">Data Matrix</option><option value="Aztec">Aztec</option></select></label>
+    </div>
+    <p id="empty">等待识别，也可先选择样张查看块号。</p><div id="groups"></div><ul id="hits"></ul>
+  </section>
+</main>
+<script defer src="/scanner.js"></script>
+</html>
