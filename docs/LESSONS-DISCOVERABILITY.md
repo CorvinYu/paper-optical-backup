@@ -108,8 +108,14 @@ gh api repos/<owner>/<repo>/languages
 
 ## 六、发布通道的坑（本机环境）
 
-- **`git push` 会无限期卡死**（`--dry-run` 120 秒无输出），但 `git ls-remote` 正常、
-  `gh api` 正常 ⇒ 只有写路径有问题。用 Git Data API 推送，脚本 `tools/gh_api_push_head.py`。
+- **`git push` 在本机当前环境不可用**，但注意 `git ls-remote` **是通的** ——
+  读操作不触发凭据助手，写操作触发。两者卡在不同层，**不能因为"读得通"就以为 push 没问题**。
+  - `socks5h` 代理：`TLS connect error: unexpected eof`
+  - `http` 代理：**无限期卡死**
+  - 根因指向 `credential.helper=manager`（GCM 依赖命名管道）。
+  - 完整排查与复核记录见 `E:\claude\shared\troubleshooting\dsh-git-github-access.md` §八。
+- **替代通道**：Git Data API（`gh api` 走独立 HTTP 通道，不经 git 传输层）。
+  脚本 `tools/gh_api_push_head.py`。
 - **PowerShell 传多行含双引号的 commit message 会把引号吞掉**，`git commit` 报
   `pathspec` 错误，**而推送脚本随后仍然推了旧 HEAD** ⇒ 假成功。
   改为写消息文件 + `git commit -F`。
@@ -117,6 +123,8 @@ gh api repos/<owner>/<repo>/languages
   ```bash
   gh api repos/<owner>/<repo>/contents/<path> --jq '.size'
   ```
+- 🔴 **验证类命令要显式断言结果**：我曾因"命令跑完了没卡死"就把
+  `fatal: TLS connect error` 当成 push 成功。退出码和预期字符串都要对。
 
 ---
 
