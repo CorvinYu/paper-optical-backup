@@ -53,6 +53,26 @@ python pbv1_cli.py decode photos/  --expect book.txt          # 从照片恢复�
 
 设计上刻意**不做**自定义码制、不做彩色、不做加密——这些都会牺牲"任何人拿现成工具就能读回"的能力。
 
+### 同类项目与已有实现
+
+如果你在挑纸备份工具，这些值得一并了解：
+
+- **PaperBack**（Oleh Yuschuk）—— 经典 Windows 原版；其旧官网已失效，今天想用这个格式可走
+  [paperback.rs](https://github.com/J0s3f/paperback.rs)，一个读写同一页面格式的 Rust 命令行移植。
+  高密度点阵格式，必须配套解码器。
+- [paperbackup](https://github.com/intra2net/paperbackup) —— 输出条码 PDF，面向 ASCII 装甲的
+  GPG/SSH 密钥，只适合小载荷。
+- [qr-backup](https://github.com/za3k/qr-backup) —— Python，可打印 QR 码页，摄像头回读。
+  通用场景下最接近的替代品，默认 3 KB/页。
+- [paperify](https://github.com/alisinabh/paperify) —— 极简 QR 纸备份，shell + qrencode。
+- [Papiro](https://github.com/dtonon/papiro) —— 文件或目录转 QR 码页。
+- [qrpack](https://pypi.org/project/qrpack/) —— 目录打包成可打印 QR 页，带 SHA-256 校验。
+- [hardback](https://pypi.org/project/hardback/0.10.0/) —— 把文档排成一本内容由 QR 块组成的
+  EPUB 书。概念上与本项目最接近，但 2019 年后未再维护。
+
+与以上所有项目相比，本项目的差异点是 **标准 QR 码制**、**每个码块自描述**、
+以及**能整面丢失的 MDS 纠删**——代价是每页字节密度低于自定义光学格式。
+
 ## 快速开始
 
 ```bash

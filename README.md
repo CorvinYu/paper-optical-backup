@@ -60,6 +60,29 @@ How this one differs:
 The design deliberately **avoids** a custom symbology, colour, and encryption — each of those would
 cost the ability for anyone to read it back with off-the-shelf tools.
 
+### Related and prior art
+
+Worth knowing about if you are shopping for a paper-backup tool:
+
+- **PaperBack** (Oleh Yuschuk) — the classic Windows original. Its old home page is gone; the
+  maintained way to use the format today is [paperback.rs](https://github.com/J0s3f/paperback.rs),
+  a Rust CLI port that reads and writes the same page format. Dense dot-matrix output; needs its
+  own decoder.
+- [paperbackup](https://github.com/intra2net/paperbackup) — produces a PDF of barcodes, aimed at
+  ASCII-armoured GPG/SSH keys. Small payloads only.
+- [qr-backup](https://github.com/za3k/qr-backup) — Python, printable QR pages, webcam restore.
+  Closest general-purpose alternative; 3 KB/page by default.
+- [paperify](https://github.com/alisinabh/paperify) — minimal QR paper backup, shell + qrencode.
+- [Papiro](https://github.com/dtonon/papiro) — QR pages from files or directories.
+- [qrpack](https://pypi.org/project/qrpack/) — packs a folder into printable QR sheets, verifies
+  with SHA-256.
+- [hardback](https://pypi.org/project/hardback/0.10.0/) — lays a document out as an EPUB book whose
+  content is QR blocks. Conceptually the nearest to this project, but not maintained since 2019.
+
+Compared with all of the above, this project's distinguishing points are the **standard QR
+symbology**, **per-block self-description**, and **MDS erasure coding that tolerates losing whole
+sheets** — at the cost of lower bytes-per-page than a custom optical format.
+
 ## Quick start
 
 ```bash
