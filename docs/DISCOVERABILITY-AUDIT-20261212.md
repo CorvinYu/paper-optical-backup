@@ -33,6 +33,12 @@
 - ⚠️ **截至本次记录，`/languages` API 仍返回旧值**（`JavaScript: 300667`，与移动前完全一致）。
   这是 GitHub 统计的异步缓存，配置本身已正确，需等后台重算。
 
+  > ⚠️ **2026-12-12 22:30 更新：上述"等后台重算"的预期已作废。** 移动后数小时内多次核验，
+  > 数值**一字未变**，说明根本没有重算队列在跑。新推断：linguist 统计由 **git push 事件**驱动，
+  > 而本项目所有提交都经 Git Data API 改 ref，绕过了该事件；本机 `git push` 实测卡死，
+  > 无法用真 push 验证此推断。若数日后仍为 JavaScript，替代方案是让 `tools/*.html`
+  > 从 CDN 引 jsQR，接受离线可用性下降。详见 `.handoff/2026-12-12-2235-discoverability-fixes.md`。
+
 ### 3. 仓库元数据
 ```
 description : Paper backup of any file as printable QR codes. Print the pages into the back of a
