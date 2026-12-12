@@ -135,7 +135,7 @@ python pbv1_cli.py selftest --size 200000 --binary
 | `scan.py` | Reads blocks back from photos |
 | `pbv1_cli.py` | Command-line entry point |
 | `lan/` | **Phone scanning service**: browser captures frames → server-side zxing decode → download the recovered file |
-| `docs/SPEC.md` | **Format specification** (enough to write an independent implementation) |
+| `docs/SPEC.md` | **Format specification** (enough to write an independent implementation) · [中文](docs/SPEC.zh-CN.md) |
 | `docs/MEASUREMENTS.md` | Measured data and how to reproduce it |
 | `docs/SYMBOLOGIES.md` | **Symbology comparison**: QR / Data Matrix / Aztec, measured |
 | `tests/` | Automated verification |

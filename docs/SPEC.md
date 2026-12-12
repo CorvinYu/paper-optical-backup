@@ -1,188 +1,214 @@
-# PBV1 格式规范
+# PBV1 Format Specification
 
-**PBV1**（Paper Backup, Version 1）是一种把任意文件编码成一组**纯黑白二维码**、
-印在纸上、日后拍照即可**逐字节**恢复的文件格式。
+**PBV1** (Paper Backup, Version 1) is a file format that encodes an arbitrary file as a set of
+**pure black-and-white QR codes**, prints them on paper, and later recovers the original
+**byte for byte** from photographs.
 
-版本：1.0 · 状态：stable（已在实体书上手写实践并锁定）
+Version: 1.0 · Status: stable (exercised on physical books and frozen)
+
+English | [简体中文](SPEC.zh-CN.md)
 
 ---
 
-## 1. 设计目标与非目标
+## 1. Goals and non-goals
 
-| 目标 | 非目标 |
+| Goals | Non-goals |
 |---|---|
-| 任意二进制 / 任意文本，逐字节可还原 | 不追求最高密度（不做自定义码制） |
-| 只用标准 QR（任何扫码库都能读） | 不做加密（加密属于上层，见 §7） |
-| 码块**自描述**：不需要额外的「说明书」文件 | 不做彩色码（省掉套准误差） |
-| 丢若干整页仍可恢复 | 不保证任意打印/拍摄条件 |
-| 解码器可实现于几百行内 | 不依赖特定云服务或私钥 |
+| Any binary / any text, recoverable byte for byte | Not chasing maximum density (no custom symbology) |
+| Standard QR only (any scanner library can read it) | No encryption (that belongs one layer up, see §7) |
+| Blocks are **self-describing**: no separate "manual" file needed | No colour codes (avoids registration error) |
+| Recovery still works after losing whole pages | No guarantee for arbitrary print/capture conditions |
+| A decoder fits in a few hundred lines | No dependency on a specific cloud service or private key |
 
-**核心取舍**：不自研码制。标准 QR + 外层纠删码 + 通用压缩，已经足够，
-而且任何人拿现成扫码库就能读——这比多塞 20% 数据重要得多。
+**Core trade-off**: do not invent a symbology. Standard QR + an outer erasure code + general
+compression is enough, and anyone can read it with an off-the-shelf library — that matters far more
+than squeezing in 20% more data.
 
 ---
 
-## 2. 总体分层
+## 2. Layer overview
 
 ```
-L0  压缩层   源文件 --bz2-9--> 载荷
-L1  分片层   载荷 --定长切分--> k 个数据块
-L2  纠删层   k 个数据块 --Cauchy/GF(256)--> k + m 个块（共 n 个）
-L3  封装层   每块加 协议头 + CRC32 --> 码块
-L4  码图层   每块作 QR V40-L 字节模式载荷
-L5  版面层   码图按纸型排页
+L0  Compression  source file --bz2-9--> payload
+L1  Sharding     payload --fixed-size split--> k data blocks
+L2  Erasure      k data blocks --Cauchy/GF(256)--> k + m blocks (n total)
+L3  Framing      each block + protocol header + CRC32 --> code block
+L4  Symbol       each block becomes the byte-mode payload of a QR V40-L
+L5  Layout       code symbols arranged into pages for a paper size
 ```
 
-解码是逆过程，且**任一层都可以独立验证**。
+Decoding is the inverse, and **every layer can be verified independently**.
 
 ---
 
-## 3. 压缩层
+## 3. Compression layer
 
-- 算法：**bz2**，压缩级别 9。载荷以 `BZh` 开头即视为 bz2 流。
-- 实测：对中文长文本，bz2 比 brotli/xz 再省 8–9%（见 `docs/MEASUREMENTS.md`）。
-- 若不需要压缩，可直接放原始字节；解码端以 `BZh` 魔数判断，无需额外标志位。
-- 压缩是整个流程中**唯一**改变字节长度的步骤，因此必须记录压缩后长度。
+- Algorithm: **bz2**, compression level 9. A payload starting with `BZh` is treated as a bz2 stream.
+- Measured: on long Chinese text, bz2 is a further 8–9% smaller than brotli/xz
+  (see `docs/MEASUREMENTS.md`).
+- If no compression is wanted, the raw bytes may be stored directly; the decoder detects the `BZh`
+  magic, so no extra flag bit is needed.
+- Compression is the **only** step that changes the byte length, so the compressed length must be
+  recorded.
 
-> 为什么不用 zstd/gzip：zstd 的 Python 标准库无内置实现（增加依赖），
-> gzip 在长中文文本上明显劣于 bz2。bz2 是标准库、无依赖、且在这个数据形态上最优。
+> Why not zstd/gzip: zstd has no standard-library implementation in Python (adds a dependency),
+> and gzip is clearly worse than bz2 on long Chinese text. bz2 is in the standard library, has no
+> dependencies, and is optimal for this data shape.
 
 ---
 
-## 4. 分片与纠删层
+## 4. Sharding and erasure layer
 
-### 4.1 参数
+### 4.1 Parameters
 
-- `block_size`：每个数据块的净字节数。默认 **2800**。
-- `k`：数据块个数，`k = ceil(payload_len / block_size)`。
-- `m`：校验块个数（冗余），默认 **21**。
-- `n = k + m`，`n ≤ 255`。
+- `block_size`: net bytes per data block. Default **2800**.
+- `k`: number of data blocks, `k = ceil(payload_len / block_size)`.
+- `m`: number of parity blocks (redundancy), default **21**.
+- `n = k + m`, `n ≤ 255`.
 
-### 4.2 编码矩阵
+### 4.2 Encoding matrix
 
-在 GF(256)（本原多项式 **0x11D**，与 QR 码同一个域）上构造 `n × k` 矩阵 `G`：
+Build an `n × k` matrix `G` over GF(256) (primitive polynomial **0x11D**, the same field as QR):
 
-- 前 `k` 行是单位阵（**系统化**：第 `i` 个数据块原样存放在第 `i` 个码块中）。
-- 后 `m` 行是 Cauchy 型行，第 `i` 行（`i ≥ k`）第 `j` 列系数为：
+- The first `k` rows are the identity matrix (**systematic**: data block `i` is stored verbatim in
+  code block `i`).
+- The last `m` rows are Cauchy-type; the coefficient at row `i` (`i ≥ k`) and column `j` is:
 
 ```
 G[i][j] = α^(255 - log( i XOR j ))
 ```
 
-其中 `α` 是 GF(256) 的本原元，`log/exp` 表由 0x11D 生成。
+where `α` is a primitive element of GF(256), and the `log/exp` tables are generated from 0x11D.
 
-**Cauchy 型的意义**：任意 `k` 行构成的子矩阵都可逆，因此**丢掉任意 m 个码块仍可恢复**。
-这比范德蒙型实现更简单，且不需要额外的行变换技巧。
+**Why Cauchy**: any submatrix formed by `k` rows is invertible, so **losing any m code blocks is
+still recoverable**. It is simpler to implement than a Vandermonde construction and needs no extra
+row-operation tricks.
 
-### 4.3 填充与截断
+### 4.3 Padding and truncation
 
 ```
 padded = payload.ljust(k * block_size, 0x00)
 data[i] = padded[i*block_size : (i+1)*block_size]
 ```
 
-载荷长度在协议头里单独记录（`length`），恢复后按 `length` 截断，因此尾部补零不影响还原。
+The payload length is recorded separately in the protocol header (`length`); after recovery the
+output is truncated to `length`, so the zero padding does not affect the result.
 
 ---
 
-## 5. 封装层（码块格式）
+## 5. Framing layer (code block format)
 
-每个码块是一个独立的字节串，直接作为 QR 的载荷：
+Each code block is an independent byte string, used directly as the QR payload:
 
 ```
-偏移  长度  字段
-0     4     magic = "PBV1" (0x50 0x42 0x56 0x31)
-4     1     index     码块序号 0..n-1
-5     1     k         数据块数
-6     1     n         总块数
-7     4     length    载荷（压缩后）字节数，大端 uint32
-11    32    sha256    载荷（压缩后）的 SHA-256
-43    B     data      本块数据，B = block_size
-43+B  4     crc32     从偏移 0 到 43+B-1 的 CRC-32（IEEE），大端 uint32
+Offset  Length  Field
+0       4       magic = "PBV1" (0x50 0x42 0x56 0x31)
+4       1       index     code block index, 0..n-1
+5       1       k         number of data blocks
+6       1       n         total number of blocks
+7       4       length    payload (compressed) length in bytes, big-endian uint32
+11      32      sha256    SHA-256 of the payload (compressed)
+43      B       data      this block's data, B = block_size
+43+B    4       crc32     CRC-32 (IEEE) over offsets 0 .. 43+B-1, big-endian uint32
 ```
 
-- **头部固定 43 字节**，`HEADER.size`，便于任意语言实现。
-- `index/k/n/length/sha256` 让**单个码块自描述**：解码端读到任意一个码块，
-  就知道这份备份总共有多少块、需要多少块、原始长度多少、以及最终答案的指纹。
-- `crc32` 保护整个头部 + 数据，防止把页面上的说明文字误识别成备份码后污染恢复过程。
-- 同一份备份的所有码块必须 `sha256` 与 `length` 一致；混入不同备份的码块必须拒绝。
+- **The header is a fixed 43 bytes** (`HEADER.size`), so any language can implement it.
+- `index/k/n/length/sha256` make **a single block self-describing**: on reading any one block the
+  decoder knows how many blocks the backup has in total, how many are needed, the original length,
+  and the fingerprint of the final answer.
+- `crc32` protects the whole header plus data, preventing page annotation text that happens to be
+  misread as a backup code from polluting recovery.
+- All blocks of one backup must agree on `sha256` and `length`; blocks from a different backup must
+  be rejected.
 
-**为什么用 CRC-32 而不是更强的校验**：QR 自身已有 Reed-Solomon 纠错；
-这里的 CRC 只承担「快速排除误识别」的职责，32 位足够，且随处可得。
+**Why CRC-32 rather than something stronger**: QR already carries Reed-Solomon correction of its
+own; the CRC here only has to cheaply reject misreads. 32 bits is sufficient and universally
+available.
 
 ---
 
-## 6. 码图与版面层
+## 6. Symbol and layout layer
 
-### 6.1 码图
+### 6.1 Symbol
 
-- 符号：**QR Code，版本 40，纠错等级 L，字节模式（byte）**。
-- V40 = 177×177 模块；L 级字节模式容量 **2953 字节**。
-- 码块长度 `43 + block_size + 4`，默认 `43 + 2800 + 4 = 2847` 字节，留有余量。
-- 不开启 `boost_error`（自动提升纠错等级会导致同一载荷在不同实现下生成不同码图）。
+- Symbology: **QR Code, version 40, error correction level L, byte mode**.
+- V40 = 177×177 modules; level L byte mode capacity is **2953 bytes**.
+- Code block length is `43 + block_size + 4`; the default is `43 + 2800 + 4 = 2847` bytes, leaving
+  headroom.
+- Do not enable `boost_error` (auto-promoting the EC level makes different implementations produce
+  different images for the same payload).
 
-> 为什么用 L 级（7% 纠错）而不是 H 级（30%）：外层已有 MEM 型纠删，
-> 整码丢失由外层扛，码内误码由 QR 自身扛。用 L 级能在同样面积下多放 2.5 倍数据，
-> 整体冗余效率更高。
+> Why level L (7% correction) rather than H (30%): the outer layer already provides MDS erasure
+> coding, so whole-code loss is handled outside and in-code errors by QR itself. Level L fits 2.5×
+> more data in the same area, so overall redundancy efficiency is higher.
 
-### 6.2 模块尺寸
+### 6.2 Module size
 
-- `module_mm` 是**标称**尺寸；落地时按 `round(module_mm / 25.4 * dpi)` 取整像素。
-- **实际生效尺寸 `effective_mm = module_px * 25.4 / dpi` 必须写进产物元数据**，
-  否则标称值与真实值不一致，后续打样会误判。
-- 最小 2 像素。600dpi 下 0.212mm ≈ 5 像素，是最常用的组合。
+- `module_mm` is the **nominal** size; for rendering, round to
+  `round(module_mm / 25.4 * dpi)` pixels.
+- **The effective size `effective_mm = module_px * 25.4 / dpi` must be written into the artifact
+  metadata**, otherwise the nominal and actual values diverge and later test prints are misjudged.
+- Minimum 2 pixels. At 600 dpi, 0.212 mm ≈ 5 pixels, which is the most common combination.
 
-### 6.3 静区
+### 6.3 Quiet zone
 
-每个码四周留 **4 模块**静区（QR 规范要求），静区计入「码位（slot）」尺寸：
+Leave a **4-module** quiet zone on all four sides of every symbol (required by the QR spec); the
+quiet zone counts toward the slot size:
 
 ```
 slot_px = (177 + 2*4) * module_px = 185 * module_px
 ```
 
-### 6.4 版面
+### 6.4 Layout
 
-- 页面尺寸可配置，默认 **185 × 260 mm**（16 开）。
-- 页边距区分装订侧（内侧宽、外侧窄），首面可指定为奇数页或偶数页。
-- 网格按整数像素均分，避免 mm 与像素取整不一致导致码图重叠。
-- 每页可印人可读的说明：标题、码块区间、载荷 SHA-256、恢复所需块数。
-  这些文字**不是**协议的一部分，解码端不得依赖它们。
+- Page size is configurable; default **185 × 260 mm** (16K).
+- Margins distinguish the binding side (wider inside, narrower outside), and the first page can be
+  specified as odd or even.
+- The grid divides by whole pixels, avoiding overlap caused by mm/pixel rounding mismatches.
+- Each page may print human-readable notes: title, block range, payload SHA-256, blocks needed.
+  These notes are **not** part of the protocol and a decoder must not depend on them.
 
-### 6.5 打印要求
+### 6.5 Printing requirements
 
-- 必须 **100% / 实际大小**，禁止「适应页面」缩放。
-- 纯黑白，不套准，避免彩色码的通道漂移。
-- 纸面反光会显著降低小码识别率；实测阈值见 `docs/MEASUREMENTS.md`。
-
----
-
-## 7. 安全与边界
-
-- **PBV1 不提供机密性**。它只是一个编码格式，码图肉眼可见。
-  需要保密时，应在**压缩之前**自行加密（如 `age`、`gpg`），再交给 PBV1 编码。
-- **不提供真实性**。`sha256` 只用于完整性校验（防止误拼、截断），
-  不是签名；能改码的人也能改 `sha256`。需要防伪请外加签名。
-- **恢复不保证**。纸质备份的可靠性与纸张、墨水、打印机、拍摄条件强相关。
-  重要数据必须保留多份副本，纸质备份只应作为**冗余之一**。
+- Must be **100% / actual size**; never "fit to page".
+- Pure black and white, no registration, avoiding colour-channel drift.
+- Paper glare significantly reduces small-symbol recognition; measured thresholds are in
+  `docs/MEASUREMENTS.md`.
 
 ---
 
-## 8. 实现最低要求（互操作清单）
+## 7. Security and boundaries
 
-一个兼容实现至少要能：
-
-1. 读 `magic == "PBV1"`，按 §5 解析字段，校验 CRC-32。
-2. 拒绝 `index >= n`、`k > n`、`n > 255`、`(k-1)*len(data) >= length` 的码块。
-3. 从任意 `≥ k` 个同源码块，用 §4.2 的矩阵解出全部数据块。
-4. 按 `length` 截断、校验 SHA-256、必要时 bz2 解压。
-5. 编码时按同样规则生成矩阵——**编码与解码必须用同一个矩阵定义**，
-   否则「无擦除时能过、有擦除时必错」这类 bug 极难发现。
-
-参考实现见 `pbv1.py`（约 200 行，仅用标准库 + bz2）。
+- **PBV1 provides no confidentiality.** It is only an encoding format and the symbols are visible
+  to the eye. If secrecy is needed, encrypt **before** compression (e.g. `age`, `gpg`) and then
+  hand the ciphertext to PBV1.
+- **No authenticity.** `sha256` provides integrity checking only (against misassembly and
+  truncation), not a signature; anyone who can alter the codes can also alter `sha256`. Add a
+  signature externally if tamper-evidence is required.
+- **Recovery is not guaranteed.** The reliability of a paper backup depends heavily on paper, ink,
+  printer and capture conditions. Important data must be kept in multiple copies; a paper backup
+  should only ever be **one of the redundant copies**.
 
 ---
 
-## 9. 版本演进
+## 8. Minimum implementation requirements (interoperability checklist)
 
-- `PBV1` 的字段布局一经发布**不再改动**；需要变化时启用 `PBV2` magic。
-- 解码端遇到未知 magic 应忽略该码块而非报错，以便新旧版本码页混排时仍能工作。
+A compatible implementation must at least:
+
+1. Read `magic == "PBV1"`, parse the fields per §5, and verify the CRC-32.
+2. Reject blocks with `index >= n`, `k > n`, `n > 255`, or `(k-1)*len(data) >= length`.
+3. Recover all data blocks from any `≥ k` blocks of the same source, using the matrix in §4.2.
+4. Truncate to `length`, verify SHA-256, and decompress bz2 if needed.
+5. Generate the matrix by the same rules when encoding — **encoding and decoding must share one
+   matrix definition**, otherwise bugs of the "passes without erasures, always fails with them"
+   kind are extremely hard to find.
+
+The reference implementation is `pbv1.py` (about 200 lines, standard library + bz2 only).
+
+---
+
+## 9. Version evolution
+
+- The `PBV1` field layout **will not change** once published; any change requires a `PBV2` magic.
+- A decoder encountering an unknown magic should ignore that block rather than raise an error, so
+  pages mixing old and new versions still work.

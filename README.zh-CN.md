@@ -124,7 +124,7 @@ python pbv1_cli.py selftest --size 200000 --binary
 | `scan.py` | 从照片读回码块 |
 | `pbv1_cli.py` | 命令行入口 |
 | `lan/` | **手机扫码服务**：浏览器抓帧 → 服务端 zxing 解码 → 下载恢复文件 |
-| `docs/SPEC.md` | **格式规范**（可据此独立实现） |
+| `docs/SPEC.md` | **格式规范**（可据此独立实现）· [中文](docs/SPEC.zh-CN.md) |
 | `docs/MEASUREMENTS.md` | 实测数据与复现方式 |
 | `docs/SYMBOLOGIES.md` | **码制对比**：QR / Data Matrix / Aztec 实测 |
 | `tests/` | 自动化验证 |
