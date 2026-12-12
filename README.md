@@ -1,126 +1,137 @@
 # paper-optical-backup
 
-把任意文件编码成**纯黑白二维码**，印在书末几页，日后用手机拍照即可**逐字节**恢复原文件。
+**Paper backup of any file, using plain QR codes.** Encode a file into black-and-white QR code
+pages, print them on the last few pages of a book, and recover the original — byte for byte —
+later with a phone camera.
 
-一本 738KB 的长篇小说，全文备份只需 **6 页** A4/16 开纸。
+A 738 KB novel fits in **6 pages** of A4 / 16K paper.
 
-![一个码块的近景](docs/images/qr-module-closeup.png)
+English | [简体中文](README.zh-CN.md)
 
-*每个码块就是一个标准 QR V40-L：177×177 模块，承载 2,847 字节。*
-*纯黑白、只用标准 QR —— 任何扫码库都能读，不需要专用软件。*
+![Close-up of one code block](docs/images/qr-module-closeup.png)
 
-![六页总览](docs/images/six-pages-overview.png)
+*Each block is a standard QR V40-L: 177×177 modules, 2,847 bytes of payload.*
+*Pure black and white, standard QR only — any barcode library can read it, no custom decoder needed.*
 
-*《Pride and Prejudice》全文（738,046 字节）→ 6 页，每页 15 个码块，共 88 块。*
-*页眉印着码块区间与载荷 SHA-256，恢复后可直接比对。*
+![Six-page overview](docs/images/six-pages-overview.png)
+
+*The full text of "Pride and Prejudice" (738,046 bytes) → 6 pages, 15 blocks per page, 88 blocks total.*
+*The page header prints the block range and the payload SHA-256, so you can verify the result immediately.*
 
 ```bash
-python pbv1_cli.py encode book.txt --module 0.212 -o build/   # 生成可打印 PDF
-python pbv1_cli.py decode photos/  --expect book.txt          # 从照片恢复并校验
+python pbv1_cli.py encode book.txt --module 0.212 -o build/   # write a printable PDF
+python pbv1_cli.py decode photos/  --expect book.txt          # recover from photos and verify
 ```
 
-> **想亲眼看它工作？**
-> - **在线扫真纸**：手机打开 <https://paper.corvinyu.com/>，对着打印出来的码页直接扫，
->   凑够门槛后下载恢复的文件（服务端 zxing 解码，见 [lan/](lan/)）。
-> - **浏览器里跑一遍**：打开 [`tools/verify.html`](tools/verify.html)，用 jsQR 解码仓库里的
->   示例页图，现场跑完 CRC、纠删与 SHA-256 校验。
+> **Want to see it work first?**
+> - **Scan real paper online**: open <https://paper.corvinyu.com/> on a phone, point it at a printed
+>   code page, and download the recovered file once enough blocks are collected
+>   (server-side zxing decoding, see [lan/](lan/)).
+> - **Run it in the browser**: open [`tools/verify.html`](tools/verify.html) to decode the bundled
+>   example pages with jsQR and run the CRC, erasure decoding and SHA-256 checks live.
 
-## 它解决什么问题
+## What problem does this solve?
 
-纸质书会丢、会霉、会被扔掉；电子文件会随硬盘损坏、网盘关停、账号注销而消失。
-把内容编码成纸上可拍照的码，等于给数字文件加一份**不依赖任何设备、不依赖任何公司**的副本：
-只要有纸、有光、有手机摄像头，几十年后仍能读回来。
+Paper books get lost, grow mould, get thrown away. Digital files disappear with a dead drive,
+a shut-down cloud service, or a cancelled account. Encoding content into a printable, scannable
+code gives a digital file a copy that **depends on no device and no company**: as long as there is
+paper, light, and a phone camera, it is still readable decades later.
 
-它特别适合这些场景：
+It is a good fit for:
 
-- 想把某份**重要文本**跟纸书一起长期保存（家谱、笔记、论文、遗嘱、密钥恢复分片）；
-- 想给打印稿加一份"内含全文"的自恢复备份；
-- 断网/断电/设备全毁的情况下，仍需要一个**离线可读**的兜底副本。
+- Keeping an **important text** alongside a physical book for the long term (genealogy, notes,
+  a thesis, a will, key-recovery shares);
+- Giving a printed document a self-contained "full text included" backup;
+- Having an **offline-readable** fallback for when the network, the power, or every device is gone.
 
-## 为什么不直接用现成方案
+## Why not an existing tool?
 
-已经有一些纸本备份项目（PaperBack、Paperkey、Twibright 等），本项目与它们的差异：
+Several paper-backup projects already exist (PaperBack, Paperkey, Twibright, and others).
+How this one differs:
 
 | | PBV1 |
 |---|---|
-| 码制 | **标准 QR**（任何扫码 App / 库都能读，不自研码制） |
-| 自描述 | **每个码块自带** k、n、长度、SHA-256，不需要额外说明书 |
-| 丢页容错 | 外层 Cauchy 型 MDS 纠删，**丢任意 m 块仍可恢复** |
-| 依赖 | Python 标准库 + Pillow/segno/zxingcpp，无云服务 |
-| 可审计 | 核心编解码约 200 行，协议见 [docs/SPEC.md](docs/SPEC.md) |
+| Symbology | **Standard QR** (readable by any scanner app or library — no invented symbology) |
+| Self-describing | **Every block carries** k, n, length and SHA-256 — no separate instructions needed |
+| Page-loss tolerance | Outer Cauchy-type MDS erasure code, **any m blocks may be lost and recovery still succeeds** |
+| Dependencies | Python standard library + Pillow/segno/zxingcpp, no cloud service |
+| Auditable | Core codec is about 200 lines; protocol in [docs/SPEC.md](docs/SPEC.md) |
 
-设计上刻意**不做**自定义码制、不做彩色、不做加密——这些都会牺牲"任何人拿现成工具就能读回"的能力。
+The design deliberately **avoids** a custom symbology, colour, and encryption — each of those would
+cost the ability for anyone to read it back with off-the-shelf tools.
 
-## 快速开始
+## Quick start
 
 ```bash
 pip install pillow segno zxingcpp
 
-# 生成码页（默认 16 开、0.212mm 模块、600dpi）
+# Generate the code pages (default: 16K paper, 0.212 mm modules, 600 dpi)
 python pbv1_cli.py encode myfile.txt -o build/
 
-# 打印 build/datapages.pdf，务必选「实际大小 / 100%」
+# Print build/datapages.pdf — always choose "Actual size / 100%"
 
-# 手机逐码拍照后，把照片放进一个目录
+# Photograph the blocks one by one with a phone, put the photos in a directory
 python pbv1_cli.py decode photos/ --expect myfile.txt
 ```
 
-不带自己的数据也能验证整条链路：
+No data of your own? Verify the whole chain with:
 
 ```bash
 python pbv1_cli.py selftest --size 200000 --binary
 ```
 
-## 实测数据
+## Measured results
 
-| 样本 | 源大小 | 压缩后 | 码块 | 页数 |
+| Sample | Source size | After compression | Blocks | Pages |
 |---|---:|---:|---:|---:|
-| 《Pride and Prejudice》（公版） | 738,046 B | 186,321 B | 88（k=67, m=21） | **6** |
-| 低重复中文文本 | 665,010 B | 74,137 B | 48 | 4 |
-| 随机二进制 | 200,000 B | 201,291 B | 93 | 7 |
+| "Pride and Prejudice" (public domain) | 738,046 B | 186,321 B | 88 (k=67, m=21) | **6** |
+| Low-redundancy Chinese text | 665,010 B | 74,137 B | 48 | 4 |
+| Random binary | 200,000 B | 201,291 B | 93 | 7 |
 
-- 全部**读回 100%**，逐字节一致，并验证过「丢掉整整一页仍可恢复」。
-- 实体打印（0.212mm 模块，600dpi）实测 **80/80 码全部读回**，缺任意一面均可恢复。
-- **未验证**：装订成书后的实拍回扫。详见 [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md)。
+- All **read back 100%**, byte-for-byte identical; losing an entire page and still recovering was verified.
+- Physical print run (0.212 mm modules, 600 dpi): **80/80 codes read back**; losing any one sheet
+  is still recoverable.
+- **Not yet verified**: rescanning from a bound book. See [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md).
 
-## 参数速查
+## Parameters
 
-| 参数 | 默认 | 说明 |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `--module` | 0.212 | 模块尺寸（mm）。越小越省纸，但打印/拍摄要求越高 |
+| `--module` | 0.212 | Module size in mm. Smaller saves paper but demands more of the printer and camera |
 | `--paper` | 16k | `16k` / `a4` / `a5` / `b5` |
-| `--parity` | 21 | 校验块数，即可承受的整块丢失数 |
-| `--block-size` | 2800 | 每码块净数据字节数（上限受 QR V40-L 2953 B 约束） |
-| `--dpi` | 600 | 打印分辨率 |
+| `--parity` | 21 | Number of parity blocks, i.e. how many whole blocks may be lost |
+| `--block-size` | 2800 | Net data bytes per block (capped by QR V40-L at 2953 B) |
+| `--dpi` | 600 | Print resolution |
 
-## 目录
+## Layout
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `pbv1.py` | 核心编解码（协议头、GF(256) 纠删、压缩） |
-| `layout.py` | 版面与可打印 PDF 渲染 |
-| `scan.py` | 从照片读回码块 |
-| `pbv1_cli.py` | 命令行入口 |
-| `lan/` | **手机扫码服务**：浏览器抓帧 → 服务端 zxing 解码 → 下载恢复文件 |
-| `docs/SPEC.md` | **格式规范**（可据此独立实现） |
-| `docs/MEASUREMENTS.md` | 实测数据与复现方式 |
-| `docs/SYMBOLOGIES.md` | **码制对比**：QR / Data Matrix / Aztec 实测 |
-| `tests/` | 自动化验证 |
-| `examples/` | 示例样本与产物 |
+| `pbv1.py` | Core codec (protocol header, GF(256) erasure coding, compression) |
+| `layout.py` | Page layout and printable PDF rendering |
+| `scan.py` | Reads blocks back from photos |
+| `pbv1_cli.py` | Command-line entry point |
+| `lan/` | **Phone scanning service**: browser captures frames → server-side zxing decode → download the recovered file |
+| `docs/SPEC.md` | **Format specification** (enough to write an independent implementation) |
+| `docs/MEASUREMENTS.md` | Measured data and how to reproduce it |
+| `docs/SYMBOLOGIES.md` | **Symbology comparison**: QR / Data Matrix / Aztec, measured |
+| `tests/` | Automated verification |
+| `examples/` | Sample input and output |
 
-## 局限与诚实说明
+## Limitations, stated honestly
 
-- **不加密**。码图肉眼可见，需要保密请先自行加密再编码。
-- **不防伪**。SHA-256 只保证完整性，不防篡改。
-- **恢复不保证**。纸张、墨水、打印机、拍摄条件都会影响结果。纸质备份只能作为
-  **冗余之一**，重要数据请同时保留多份数字副本。
-- 装订后的实拍表现尚未验证，请按目标纸张**先试印一面**再决定批量。
+- **Not encrypted.** The codes are visible to the eye; encrypt first if the content is sensitive.
+- **Not tamper-proof.** SHA-256 proves integrity, not authenticity.
+- **Recovery is not guaranteed.** Paper, ink, printer and camera conditions all matter. A paper
+  backup is only **one of several copies** — keep digital copies too.
+- Rescanning from a bound book is untested. **Print and test a single sheet** for your target
+  paper stock before committing to a full run.
 
-## 许可
+## License
 
-[MIT](LICENSE)。示例用的《Pride and Prejudice》为公有领域作品（Project Gutenberg 电子版）。
+[MIT](LICENSE). The bundled "Pride and Prejudice" sample is public domain (Project Gutenberg edition).
 
-## 来源
+## Provenance
 
-本项目是从一项纸基光学备份研究中抽取、脱敏并重构而来的可复用实现。
-原始研究保留了完整的设计权衡与实体实验记录。
+This project was extracted, scrubbed and restructured from a broader study of paper-based optical
+backup. The original research retains the full design trade-offs and physical experiment log.

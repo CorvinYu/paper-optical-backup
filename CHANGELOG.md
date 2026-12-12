@@ -2,6 +2,19 @@
 
 格式参照 [Keep a Changelog](https://keepachangelog.com/)；版本遵循语义化。
 
+## [Unreleased]
+
+### Changed（变更）
+
+- **README 改为英文主版**，原中文版完整保留为 [`README.zh-CN.md`](README.zh-CN.md)，两者顶部互加语言切换。
+  动机：仓库面向国际受众，中文正文会让英语读者在首屏离开，也拉低搜索匹配。
+
+### Fixed（修复）
+
+- `.gitattributes` 把 `tools/jsQR.js` 标记为 `linguist-vendored`。此前这份 251 KB 的第三方副本
+  盖过全部 Python 实现（约 35 KB），使 GitHub 把本仓库的主语言误报为 **JavaScript**，
+  导致按 Python 检索时被过滤掉。
+
 ## [1.0.0] - 2026-12-10
 
 首个公开版本。
