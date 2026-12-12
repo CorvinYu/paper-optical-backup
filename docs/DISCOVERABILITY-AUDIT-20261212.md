@@ -55,6 +55,26 @@ commit `6117131`
 该脚本从提交 diff 自动推导文件清单，经 Git Data API 推送，支持 rename 的旧路径删除。
 区别于原有的 `tools/gh_api_push.py`（硬编码 FILES 列表的一次性脚本）。
 
+### 6. README 徽章 + 真实 CI
+`README.md` / `README.zh-CN.md` 顶部各 7 个徽章：
+
+```
+license MIT · python 3.10+ · tests(passing) · format PBV1 · QR V40-L · no network needed · status stable
+```
+
+**测试徽章接的是真实 CI，不是手写数字**。新增 `.github/workflows/tests.yml`：
+pytest 在 Python 3.10 与 3.12 上各跑一遍，另加一个 CLI selftest job。
+
+推送后实跑结果（run `48984771837`）：`test (3.10)` / `test (3.12)` / `selftest` **3 个 job 全 success**，
+徽章实际渲染为 `tests - passing`。
+
+踩到的坑（已修，写下来免得重犯）：
+- PowerShell 里用 `git commit -m "多行且含双引号"` 会把引号吞掉，`commit` 直接报 `pathspec`
+  错误、**而推送脚本随后仍然推了旧 HEAD**，于是 CI 文件没上去、徽章变成死链。
+  改为把消息写进文件 + `git commit -F`。
+- 推完必须回头核验远端实际内容（`gh api .../contents/<path>`），不能只看脚本打印的
+  "pushed to main"。
+
 ## 整改后复测
 
 | 查询 | 名次 |
