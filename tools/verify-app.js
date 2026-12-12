@@ -52,7 +52,7 @@ async function run() {
   progress(0, 6, '开始…');
 
   try {
-    if (typeof jsQR !== 'function') throw new Error('jsQR 未加载，请确认 tools/jsQR.js 存在');
+    if (typeof jsQR !== 'function') throw new Error('jsQR 未加载，请确认 vendor/jsQR.js 存在');
 
     // 1. 读取页图
     setStep('load', 'running');

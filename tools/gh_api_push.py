@@ -100,7 +100,9 @@ def main() -> int:
     parent = ref["object"]["sha"]
     print(f"远端 head = {parent}")
 
-    # 本地 HEAD 的父提交应当与远端一致，否则说明历史不同步
+    # 本地 HEAD 的父提交应当与远端一致，否则说明历史不同步。
+    # 已知例外：本脚本自身提交过的内容会让本地与远端产生两条并行的 commit
+    # （哈希不同但内容一致），此时可用 --force-parent 跳过这项检查。
     local_head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True
     ).stdout.strip()
@@ -109,8 +111,12 @@ def main() -> int:
     ).stdout.strip()
     print(f"本地 head = {local_head}")
     if local_parent != parent:
-        print(f"警告：本地父提交 {local_parent[:8]} != 远端 {parent[:8]}，中止")
-        return 1
+        if "--force-parent" in sys.argv:
+            print(f"  本地父提交 {local_parent[:8]} != 远端 {parent[:8]}，已按 --force-parent 继续")
+        else:
+            print(f"警告：本地父提交 {local_parent[:8]} != 远端 {parent[:8]}，中止")
+            print("      若确认两边内容一致（API 直传所致），加 --force-parent 重试")
+            return 1
 
     # 2. 逐文件建 blob
     entries = []

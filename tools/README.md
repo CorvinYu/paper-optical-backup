@@ -4,7 +4,10 @@
 |---|---|
 | `verify.html` | **现场验证页**：在浏览器里真实解码示例码页 |
 | `verify-app.js` | 验证逻辑，含 PBV1 的一个**独立 JavaScript 实现** |
-| `jsQR.js` | [jsQR](https://github.com/cozmo/jsQR) 1.4.0（Apache-2.0），本地副本，离线可用 |
+| `pbv1-core.js` | 共享解码核心（两页共用，纯计算无 DOM） |
+| `jsQR.js` | [jsQR](https://github.com/cozmo/jsQR) 1.4.0（Apache-2.0），本地副本，离线可用。**已移到 [`../vendor/`](../vendor/)**，GitHub 才会按目录名把它认作第三方代码 |
+| `gh_api_push.py` | `git push` 卡死时的替代通道（走 GitHub Data API） |
+| ⚠️ `scan.html` + `scan.js` | **已作废**：浏览器端 jsQR 实时扫描，整页读不出码。保留作反面教材，可用实现见 [`../lan/`](../lan/) |
 
 ## 打开方式
 

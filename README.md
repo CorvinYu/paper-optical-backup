@@ -116,6 +116,7 @@ python pbv1_cli.py selftest --size 200000 --binary
 | `docs/MEASUREMENTS.md` | Measured data and how to reproduce it |
 | `docs/SYMBOLOGIES.md` | **Symbology comparison**: QR / Data Matrix / Aztec, measured |
 | `tests/` | Automated verification |
+| `vendor/` | Third-party code (jsQR 1.4.0, Apache-2.0), vendored for offline use |
 | `examples/` | Sample input and output |
 
 ## Limitations, stated honestly

@@ -11,9 +11,10 @@
 
 ### Fixed（修复）
 
-- `.gitattributes` 把 `tools/jsQR.js` 标记为 `linguist-vendored`。此前这份 251 KB 的第三方副本
-  盖过全部 Python 实现（约 35 KB），使 GitHub 把本仓库的主语言误报为 **JavaScript**，
-  导致按 Python 检索时被过滤掉。
+- **主语言被误报为 JavaScript**。`tools/jsQR.js` 是一份 251 KB 的第三方副本，体量盖过全部
+  Python 实现（约 35 KB），使 GitHub 把本仓库的语言标成 JavaScript，按 Python 检索时被过滤。
+  已把它移到 [`vendor/`](vendor/)（linguist 按目录名识别第三方代码），并在 `.gitattributes`
+  里保留显式规则兜底；两处 HTML 的 `<script src>` 与文档引用同步更新。
 
 ## [1.0.0] - 2026-12-10
 

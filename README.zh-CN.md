@@ -108,6 +108,7 @@ python pbv1_cli.py selftest --size 200000 --binary
 | `docs/MEASUREMENTS.md` | 实测数据与复现方式 |
 | `docs/SYMBOLOGIES.md` | **码制对比**：QR / Data Matrix / Aztec 实测 |
 | `tests/` | 自动化验证 |
+| `vendor/` | 第三方代码（jsQR 1.4.0，Apache-2.0），本地副本以便离线使用 |
 | `examples/` | 示例样本与产物 |
 
 ## 局限与诚实说明

@@ -3,6 +3,8 @@
 *.png binary
 *.pdf binary
 
-# Third-party code, not ours. Without these the vendored jsQR copy outweighs the
-# whole Python implementation and GitHub reports the repo as "JavaScript".
-tools/jsQR.js linguist-vendored linguist-generated
+# Third-party code lives in vendor/ so GitHub's linguist skips it by directory
+# name. Without that, the 251 KB jsQR copy outweighs the whole Python
+# implementation (about 35 KB) and the repository is reported as "JavaScript".
+# The explicit rule is kept as a belt-and-braces fallback.
+vendor/* linguist-vendored linguist-generated
